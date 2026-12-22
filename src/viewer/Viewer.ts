@@ -16,6 +16,8 @@ const VIEW_DIRECTIONS: Record<ViewPreset, THREE.Vector3> = {
 
 const FLIGHT_MS = 450;
 const FIT_MARGIN = 1.08;
+/** Same as --color-mist; opaque, so recorded video has it too. */
+const BACKGROUND = 0xedf0f2;
 
 interface Flight {
   start: number;
@@ -37,12 +39,14 @@ export class Viewer {
   private grid: THREE.GridHelper | null = null;
   private flight: Flight | null = null;
   private frame = 0;
+  private capturing = false;
 
   constructor(container: HTMLElement) {
     this.container = container;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
+    this.scene.background = new THREE.Color(BACKGROUND);
 
     const sun = new THREE.DirectionalLight(0xffffff, 1.7);
     sun.position.set(0.6, 1, 0.8);
@@ -81,6 +85,42 @@ export class Viewer {
   show(frame: Frame): void {
     this.batches?.apply(frame);
     this.invalidate();
+  }
+
+  /**
+   * Switches the canvas to a fixed pixel size for recording. The screen
+   * shows it letterboxed, and user input is ignored until `endCapture`.
+   */
+  beginCapture(width: number, height: number): HTMLCanvasElement {
+    const canvas = this.renderer.domElement;
+    this.capturing = true;
+    this.flight = null;
+    this.controls.enabled = false;
+    // Keep everything the user framed in view when the video is narrower.
+    this.camera.zoom = Math.min(1, width / height / this.camera.aspect);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.objectFit = "contain";
+    return canvas;
+  }
+
+  /** Applies and renders a frame before returning. */
+  drawNow(frame: Frame): void {
+    this.batches?.apply(frame);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  endCapture(): void {
+    this.capturing = false;
+    this.controls.enabled = true;
+    this.camera.zoom = 1;
+    this.renderer.domElement.style.objectFit = "";
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resize();
   }
 
   /** Frames the bounds from a preset, or from the current direction. */
@@ -142,7 +182,7 @@ export class Viewer {
   }
 
   private readonly invalidate = (): void => {
-    if (this.frame === 0) this.frame = requestAnimationFrame(this.render);
+    if (this.frame === 0 && !this.capturing) this.frame = requestAnimationFrame(this.render);
   };
 
   private readonly stopFlight = (): void => {
@@ -213,7 +253,7 @@ export class Viewer {
 
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.container;
-    if (width === 0 || height === 0) return;
+    if (this.capturing || width === 0 || height === 0) return;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);

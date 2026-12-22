@@ -19,6 +19,8 @@ interface AppState extends ViewFilter {
   /** Position in the build animation; 1 is the finished model. */
   progress: number;
   playing: boolean;
+  /** True while a video is recorded; files cannot be opened then. */
+  recording: boolean;
   speed: number;
   buildOrder: BuildOrder;
   openFile: (file: File) => Promise<void>;
@@ -31,12 +33,13 @@ interface AppState extends ViewFilter {
   tick: (seconds: number) => void;
   seek: (progress: number) => void;
   setSpeed: (speed: number) => void;
+  setRecording: (recording: boolean) => void;
   setBuildOrder: (buildOrder: BuildOrder) => void;
 }
 
 let activeLoad: AbortController | null = null;
 
-export const useAppStore = create<AppState>((set) => ({
+export const useAppStore = create<AppState>((set, get) => ({
   model: null,
   loading: null,
   error: null,
@@ -45,10 +48,12 @@ export const useAppStore = create<AppState>((set) => ({
   hiddenCategories: new Set(),
   progress: 1,
   playing: false,
+  recording: false,
   speed: 1,
   buildOrder: "height",
 
   openFile: async (file) => {
+    if (get().recording) return;
     activeLoad?.abort();
     if (!file.name.toLowerCase().endsWith(".ifc")) {
       activeLoad = null;
@@ -115,5 +120,6 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   seek: (progress) => set({ progress, playing: false }),
   setSpeed: (speed) => set({ speed }),
+  setRecording: (recording) => set({ recording }),
   setBuildOrder: (buildOrder) => set({ buildOrder }),
 }));

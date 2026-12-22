@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { Schedule } from "../timeline/schedule";
 import { useAppStore } from "../store/app-store";
 import { combinedBounds } from "../viewer/bounds";
@@ -15,14 +15,14 @@ const BUTTON =
   "h-9 px-3 text-sm font-medium max-md:px-2 hover:bg-mist disabled:text-steel/50 disabled:hover:bg-transparent";
 
 interface Props {
+  viewerRef: RefObject<Viewer | null>;
   /** Element states after the storey and type filters. */
   filtered: Uint8Array;
   schedule: Schedule;
 }
 
-export function ViewerCanvas({ filtered, schedule }: Props) {
+export function ViewerCanvas({ viewerRef, filtered, schedule }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<Viewer | null>(null);
   const model = useAppStore((s) => s.model);
   const storey = useAppStore((s) => s.storey);
   const progress = useAppStore((s) => s.progress);
@@ -34,19 +34,19 @@ export function ViewerCanvas({ filtered, schedule }: Props) {
       viewer.dispose();
       viewerRef.current = null;
     };
-  }, []);
+  }, [viewerRef]);
 
   useEffect(() => {
     if (!model) return;
     const { elements, bounds } = model.data;
     const total = combinedBounds(elements, bounds, null);
     if (total) viewerRef.current?.setModel(model.data, total);
-  }, [model]);
+  }, [viewerRef, model]);
 
   useEffect(() => {
     if (!model) return;
     viewerRef.current?.show(frameAt(filtered, schedule, progress));
-  }, [model, filtered, schedule, progress]);
+  }, [viewerRef, model, filtered, schedule, progress]);
 
   const frame = (target: number | null, preset?: ViewPreset) => {
     if (!model) return;

@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { type LoadedModel, useAppStore } from "../store/app-store";
 import { buildSchedule } from "../timeline/schedule";
 import { resolveVisibility, SOLID } from "../viewer/visibility";
+import type { Viewer } from "../viewer/Viewer";
+import { ExportDialog } from "./ExportDialog";
 import { StoreyPanel } from "./StoreyPanel";
 import { TimelineBar } from "./TimelineBar";
 import { ViewerCanvas } from "./ViewerCanvas";
@@ -12,6 +14,8 @@ export function Workspace({ model }: { model: LoadedModel }) {
   const hiddenCategories = useAppStore((s) => s.hiddenCategories);
   const buildOrder = useAppStore((s) => s.buildOrder);
   const { elements, bounds } = model.data;
+  const viewerRef = useRef<Viewer | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const filtered = useMemo(
     () => resolveVisibility(elements, { storey, others, hiddenCategories }),
@@ -30,9 +34,30 @@ export function Workspace({ model }: { model: LoadedModel }) {
         <StoreyPanel model={model} />
       </div>
       <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto]">
-        <ViewerCanvas filtered={filtered} schedule={schedule} />
-        <TimelineBar model={model} schedule={schedule} />
+        <ViewerCanvas
+          viewerRef={viewerRef}
+          filtered={filtered}
+          schedule={schedule}
+        />
+        <TimelineBar
+          model={model}
+          schedule={schedule}
+          onExport={() => {
+            const { seek, progress } = useAppStore.getState();
+            seek(progress);
+            setExporting(true);
+          }}
+        />
       </div>
+      {exporting && (
+        <ExportDialog
+          viewerRef={viewerRef}
+          fileName={model.fileName}
+          filtered={filtered}
+          schedule={schedule}
+          onClose={() => setExporting(false)}
+        />
+      )}
     </div>
   );
 }

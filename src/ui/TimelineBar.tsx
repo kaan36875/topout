@@ -16,9 +16,10 @@ const SELECT =
 interface Props {
   model: LoadedModel;
   schedule: Schedule;
+  onExport: () => void;
 }
 
-export function TimelineBar({ model, schedule }: Props) {
+export function TimelineBar({ model, schedule, onExport }: Props) {
   const progress = useAppStore((s) => s.progress);
   const playing = useAppStore((s) => s.playing);
   const speed = useAppStore((s) => s.speed);
@@ -106,6 +107,14 @@ export function TimelineBar({ model, schedule }: Props) {
           </option>
         ))}
       </select>
+      <button
+        type="button"
+        onClick={onExport}
+        disabled={total === 0}
+        className="h-9 rounded-md border border-line px-3 text-sm font-medium hover:bg-mist disabled:opacity-50"
+      >
+        Export video
+      </button>
     </section>
   );
 }

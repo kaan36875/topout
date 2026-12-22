@@ -30,6 +30,14 @@ interface Batch {
   /** Visible instances per pass; empty passes are skipped. */
   opaqueCount: number;
   translucentCount: number;
+  /** Instance id inside the batch -> instance table row. */
+  rows: number[];
+}
+
+export interface Hit {
+  element: number;
+  distance: number;
+  point: THREE.Vector3;
 }
 
 /**
@@ -166,6 +174,22 @@ export class ModelBatches {
     }
   }
 
+  /** Nearest solid element on the ray; ghosted ones are see-through. */
+  pick(raycaster: THREE.Raycaster): Hit | null {
+    let nearest: Hit | null = null;
+    for (const { opaque, translucent, rows } of this.batches) {
+      for (const hit of raycaster.intersectObjects([opaque, translucent])) {
+        if (nearest && hit.distance >= nearest.distance) break;
+        if (hit.batchId === undefined) continue;
+        const element = this.instances.element[rows[hit.batchId]];
+        if (this.states[element] !== SOLID) continue;
+        nearest = { element, distance: hit.distance, point: hit.point };
+        break;
+      }
+    }
+    return nearest;
+  }
+
   dispose(): void {
     for (const { opaque, translucent } of this.batches) {
       opaque.dispose();
@@ -226,7 +250,7 @@ export class ModelBatches {
     translucent.boundingSphere = opaque.boundingSphere;
     translucent.renderOrder = 1;
     this.group.add(opaque, translucent);
-    return { opaque, translucent, opaqueCount: 0, translucentCount: 0 };
+    return { opaque, translucent, opaqueCount: 0, translucentCount: 0, rows };
   }
 }
 

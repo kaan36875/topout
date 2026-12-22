@@ -71,6 +71,37 @@ button:disabled {
     background: var(--color-primer);
   }
 
+  /* Zero-size anchor; the icon hangs above it with its tip on the point. */
+  .issue-pin {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: auto;
+  }
+  .issue-pin:disabled {
+    pointer-events: none;
+  }
+  .issue-pin > svg {
+    position: absolute;
+    bottom: -1px;
+    left: -14px;
+    width: 28px;
+    max-width: none;
+    height: 36px;
+    transform-origin: 50% 100%;
+    transition: opacity 120ms;
+  }
+  .issue-pin[data-behind="true"] > svg {
+    opacity: 0.55;
+  }
+  .issue-pin:hover > svg,
+  .issue-pin[aria-pressed="true"] > svg {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+
   .load-bar {
     display: block;
     width: 100%;

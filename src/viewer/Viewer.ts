@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ParsedModel } from "../ifc/types";
 import type { Bounds } from "./bounds";
-import { ModelBatches } from "./model-batches";
+import { type Hit, ModelBatches } from "./model-batches";
 import type { Frame } from "./visibility";
 
 export type ViewPreset = "iso" | "front" | "top";
@@ -15,9 +15,13 @@ const VIEW_DIRECTIONS: Record<ViewPreset, THREE.Vector3> = {
 };
 
 const FLIGHT_MS = 450;
+/** Closest distance, in metres, when flying to a single point. */
+const POINT_DISTANCE = 12;
 const FIT_MARGIN = 1.08;
 /** Same as --color-mist; opaque, so recorded video has it too. */
 const BACKGROUND = 0xedf0f2;
+
+type Point3 = readonly [x: number, y: number, z: number];
 
 interface Flight {
   start: number;
@@ -40,6 +44,8 @@ export class Viewer {
   private flight: Flight | null = null;
   private frame = 0;
   private capturing = false;
+  private readonly renderListeners = new Set<() => void>();
+  private readonly raycaster = new THREE.Raycaster();
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -139,7 +145,66 @@ export class Viewer {
     this.camera.near = Math.max(distance / 1000, 0.01);
     this.camera.far = Math.max(distance, this.sceneRadius()) * 20;
     this.camera.updateProjectionMatrix();
+    this.moveTo(position, target, animate);
+  }
 
+  /** Centres a point, moving closer but never further away. */
+  lookAtPoint(point: Point3): void {
+    const target = new THREE.Vector3(...point);
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const distance = Math.min(offset.length(), POINT_DISTANCE);
+    const position = target.clone().add(offset.setLength(distance));
+    this.moveTo(position, target, true);
+  }
+
+  /** The canvas, for forwarding events from overlays. */
+  get canvas(): HTMLCanvasElement {
+    return this.renderer.domElement;
+  }
+
+  /** Calls back after each rendered frame. Returns the unsubscribe function. */
+  onRender(listener: () => void): () => void {
+    this.renderListeners.add(listener);
+    return () => this.renderListeners.delete(listener);
+  }
+
+  /** The solid element under a mouse position, in client coordinates. */
+  pick(clientX: number, clientY: number): Hit | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const pointer = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((clientY - rect.top) / rect.height) * 2,
+    );
+    this.raycaster.setFromCamera(pointer, this.camera);
+    return this.batches?.pick(this.raycaster) ?? null;
+  }
+
+  /** Pixel position inside the view, or null when behind the camera. */
+  project(point: Point3): { x: number; y: number; depth: number } | null {
+    const v = new THREE.Vector3(...point).project(this.camera);
+    if (v.z < -1 || v.z > 1) return null;
+    return {
+      x: ((v.x + 1) / 2) * this.container.clientWidth,
+      y: ((1 - v.y) / 2) * this.container.clientHeight,
+      depth: (v.z + 1) / 2,
+    };
+  }
+
+  /** Whether something solid is between the camera and the point. */
+  isBehind(point: Point3): boolean {
+    const direction = new THREE.Vector3(...point).sub(this.camera.position);
+    const distance = direction.length();
+    this.raycaster.set(this.camera.position, direction.normalize());
+    const hit = this.batches?.pick(this.raycaster);
+    // The point lies on a surface itself, so leave a small margin.
+    return !!hit && hit.distance < distance - Math.max(0.02, distance * 0.002);
+  }
+
+  private moveTo(
+    position: THREE.Vector3,
+    target: THREE.Vector3,
+    animate: boolean,
+  ): void {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -195,6 +260,7 @@ export class Viewer {
     // Emits "change" while damping, which schedules the next frame.
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    for (const listener of this.renderListeners) listener();
     if (this.flight) this.invalidate();
   };
 

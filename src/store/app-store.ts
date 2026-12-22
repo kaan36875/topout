@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { useIssueStore } from "./issue-store";
+import { isIssueFile } from "../issues/issue-file";
 import { fetchDemoModel } from "../demo";
 import { loadIfc } from "../ifc/client";
 import type { Category, LoadProgress, ParsedModel } from "../ifc/types";
@@ -78,6 +80,9 @@ async function load(
         set({ loading: { fileName: name, progress, downloading: false } }),
       signal,
     );
+    useIssueStore
+      .getState()
+      .openModel({ projectId: data.projectId, fileName: file.name });
     set({
       model: { fileName: file.name, fileSize: file.size, data, isDemo },
       loading: null,
@@ -132,6 +137,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!model || recording) return;
     try {
       const text = decodeText(new Uint8Array(await file.arrayBuffer()));
+      // Both kinds of file can be JSON and be dropped on the window.
+      if (isIssueFile(text)) {
+        useIssueStore.getState().importText(text, file.name);
+        return;
+      }
       const { elements, storeys } = model.data;
       const result = matchProgress(
         parseProgress(text, file.name),

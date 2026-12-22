@@ -137,6 +137,8 @@ function extract(
 
   return {
     schema: api.GetModelSchema(model),
+    projectId: readProjectId(api, model),
+    origin,
     storeys,
     elements,
     bounds,
@@ -261,6 +263,12 @@ function readStoreys(
     },
   );
   return storeys.sort((a, b) => a.localY - b.localY);
+}
+
+function readProjectId(api: WebIFC.IfcAPI, model: number): string {
+  const project = ids(api, model, WebIFC.IFCPROJECT)[0];
+  if (project === undefined) return "";
+  return text(api.GetLine(model, project)?.GlobalId) ?? "";
 }
 
 function readLengthScale(api: WebIFC.IfcAPI, model: number): number {

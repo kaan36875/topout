@@ -30,6 +30,8 @@ describe("parseIfc", () => {
 
   it("reads storeys, elements and types", () => {
     expect(model.schema).toBe("IFC4");
+    expect(model.projectId).toHaveLength(22);
+    expect(model.origin.every(Number.isFinite)).toBe(true);
     expect(model.storeys.map((s) => s.name)).toEqual(["00 groundfloor"]);
     expect(model.elements).toHaveLength(16);
     const count = (c: string) =>

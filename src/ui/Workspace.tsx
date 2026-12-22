@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { toViewerPoint } from "../issues/issue";
 import { summarize } from "../progress/summary";
 import { type LoadedModel, useAppStore } from "../store/app-store";
+import { useIssueStore } from "../store/issue-store";
 import { buildSchedule } from "../timeline/schedule";
 import { frameAt, resolveVisibility, SOLID } from "../viewer/visibility";
 import type { Viewer } from "../viewer/Viewer";
@@ -43,7 +45,18 @@ export default function Workspace({ model }: { model: LoadedModel }) {
   return (
     <div className="grid min-h-0 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_35%] md:grid-cols-[19rem_minmax(0,1fr)]">
       <div className="contents max-md:[&>aside]:order-2">
-        <StoreyPanel model={model} summary={summary} />
+        <StoreyPanel
+          model={model}
+          summary={summary}
+          onOpenIssue={(issue) => {
+            const { select, setShowPins } = useIssueStore.getState();
+            setShowPins(true);
+            select(issue.id);
+            viewerRef.current?.lookAtPoint(
+              toViewerPoint(issue.point, model.data.origin),
+            );
+          }}
+        />
       </div>
       <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto]">
         <ViewerCanvas viewerRef={viewerRef} frameFor={frameFor} />

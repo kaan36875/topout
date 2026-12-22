@@ -1,5 +1,5 @@
 import type { BatchedMesh } from "three";
-import { Color, Matrix4 } from "three";
+import { Color, Matrix4, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Category, ModelElement, ParsedModel } from "../src/ifc/types";
 import { combinedBounds } from "../src/viewer/bounds";
@@ -59,6 +59,8 @@ describe("ModelBatches", () => {
   const moved = new Matrix4().makeTranslation(5, 0, 0).toArray();
   const model: ParsedModel = {
     schema: "IFC4",
+    projectId: "",
+    origin: [0, 0, 0],
     storeys: [],
     elements: [],
     bounds: new Float32Array(),
@@ -98,6 +100,30 @@ describe("ModelBatches", () => {
   it("draws glass in the translucent pass", () => {
     expect(visible(opaque)).toEqual([true, false]);
     expect(visible(translucent)).toEqual([false, true]);
+  });
+
+  it("picks the nearest solid element and looks through ghosts", () => {
+    const highlights = new Float32Array(2);
+    const pickAt = (x: number) =>
+      batches.pick(
+        new Raycaster(new Vector3(x, 0.2, 5), new Vector3(0, 0, -1)),
+      );
+    batches.apply({
+      states: new Uint8Array([SOLID, SOLID]),
+      highlights,
+      statuses: null,
+    });
+    expect(pickAt(0.2)).toMatchObject({ element: 0, distance: 5 });
+    expect(pickAt(5.2)?.element).toBe(1);
+    expect(pickAt(5.2)?.point.x).toBeCloseTo(5.2);
+    expect(pickAt(3)).toBeNull();
+    batches.apply({
+      states: new Uint8Array([GHOST, HIDDEN]),
+      highlights,
+      statuses: null,
+    });
+    expect(pickAt(0.2)).toBeNull();
+    expect(pickAt(5.2)).toBeNull();
   });
 
   it("moves elements between passes", () => {

@@ -1,8 +1,18 @@
-import { type RefObject, useEffect, useRef } from "react";
+import {
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { toIfcPoint } from "../issues/issue";
 import { useAppStore } from "../store/app-store";
+import { useIssueStore } from "../store/issue-store";
 import { combinedBounds } from "../viewer/bounds";
 import { Viewer, type ViewPreset } from "../viewer/Viewer";
 import type { Frame } from "../viewer/visibility";
+import { IssueCard } from "./IssueCard";
+import { IssuePins } from "./IssuePins";
 
 const PRESETS: { id: ViewPreset; label: string }[] = [
   { id: "iso", label: "Isometric" },
@@ -12,6 +22,9 @@ const PRESETS: { id: ViewPreset; label: string }[] = [
 
 const BUTTON =
   "h-9 px-3 text-sm font-medium max-md:px-2 hover:bg-mist disabled:text-steel/50 disabled:hover:bg-transparent";
+
+/** Moving further than this, in pixels, is a camera drag and not a click. */
+const CLICK_TOLERANCE = 4;
 
 interface Props {
   viewerRef: RefObject<Viewer | null>;
@@ -24,13 +37,21 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
   const model = useAppStore((s) => s.model);
   const storey = useAppStore((s) => s.storey);
   const progress = useAppStore((s) => s.progress);
+  const recording = useAppStore((s) => s.recording);
+  const placing = useIssueStore((s) => s.placing);
+  const { setPlacing, setDraft } = useIssueStore.getState();
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [missed, setMissed] = useState(false);
+  const pressedAt = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const viewer = new Viewer(containerRef.current!);
     viewerRef.current = viewer;
+    setViewer(viewer);
     return () => {
       viewer.dispose();
       viewerRef.current = null;
+      setViewer(null);
     };
   }, [viewerRef]);
 
@@ -46,6 +67,35 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
     viewerRef.current?.show(frameFor(progress));
   }, [viewerRef, model, frameFor, progress]);
 
+  useEffect(() => {
+    if (!placing) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPlacing(false);
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [placing, setPlacing]);
+
+  const placePin = (event: MouseEvent) => {
+    if (!placing || !model || !viewer) return;
+    const { x, y } = pressedAt.current;
+    const moved = Math.hypot(event.clientX - x, event.clientY - y);
+    if (moved > CLICK_TOLERANCE) return;
+    const hit = viewer.pick(event.clientX, event.clientY);
+    if (!hit) {
+      setMissed(true);
+      return;
+    }
+    const { elements, storeys, origin } = model.data;
+    const element = elements[hit.element];
+    setDraft({
+      point: toIfcPoint(hit.point.toArray(), origin),
+      globalId: element.globalId,
+      ifcType: element.ifcType,
+      storey: storeys[element.storey]?.name ?? "",
+    });
+  };
+
   const frame = (target: number | null, preset?: ViewPreset) => {
     if (!model) return;
     const bounds = combinedBounds(
@@ -60,10 +110,43 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
     <div className="relative h-full min-h-0 min-w-0">
       <div
         ref={containerRef}
-        className="absolute inset-0 overflow-hidden"
+        className={`absolute inset-0 overflow-hidden ${placing ? "cursor-crosshair" : ""}`}
         role="img"
         aria-label="3D model view"
+        onPointerDown={(event) => {
+          pressedAt.current = { x: event.clientX, y: event.clientY };
+        }}
+        onClick={placePin}
       />
+      {viewer && model && !recording && (
+        <IssuePins viewer={viewer} origin={model.data.origin} />
+      )}
+      <button
+        type="button"
+        aria-pressed={placing}
+        onClick={() => {
+          setMissed(false);
+          setPlacing(!placing);
+        }}
+        className={`absolute top-3 left-3 h-9.5 rounded-md border px-3 text-sm font-medium max-md:px-2 ${
+          placing
+            ? "border-primer bg-primer text-white hover:bg-primer-dark"
+            : "border-line bg-white hover:bg-mist"
+        }`}
+      >
+        {placing ? "Cancel" : "Add issue"}
+      </button>
+      {placing && (
+        <p
+          role="status"
+          className="pointer-events-none absolute top-15 left-3 rounded-md bg-ink px-3 py-2 text-sm text-white"
+        >
+          {missed
+            ? "Nothing there. Click a point on the model."
+            : "Click a point on the model."}
+        </p>
+      )}
+      <IssueCard />
       <div
         role="toolbar"
         aria-label="Camera"

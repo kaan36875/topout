@@ -18,6 +18,9 @@ machine and never uploaded.
 - Export the animation as WebM video in 1080p or 720p.
 - Colour elements by status from a CSV or JSON file, with completion per
   storey.
+- Pin issues with a title and note to a point of the model. Open issues stay
+  visible from far away and through walls. They are saved in the browser and
+  can be exported and imported as JSON.
 - Isometric, front and top views, and focus on a storey.
 
 ## Performance
@@ -38,6 +41,8 @@ tested yet.
 - The build order comes from element height and storey, not from a construction
   schedule.
 - Video is recorded in real time, so a busy machine can drop frames.
+- Issues are kept per browser and model file, so clearing site data removes
+  them. Export them to keep or share a copy.
 - Tested in Chrome only so far.
 
 ## Development
@@ -91,6 +96,7 @@ not weighted by volume or cost.
   with `BatchedMesh`. `three` is pinned to an exact version because
   `model-batches.ts` relies on its internals.
 - `src/export`: real-time canvas recording with `MediaRecorder`.
+- `src/issues`: issue data, file format and storage. No UI dependency.
 - `src/progress`: progress file parsing, matching and totals. No UI
   dependency.
 - `src/store`, `src/ui`: application state and React components.

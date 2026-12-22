@@ -55,6 +55,12 @@ export interface InstanceTable {
 
 export interface ParsedModel {
   schema: string;
+  /** GlobalId of the IfcProject; empty if there is none. */
+  projectId: string;
+  /**
+   * Viewer-space zero point in the file's world coordinates (metres, Y up).
+   */
+  origin: [x: number, y: number, z: number];
   storeys: Storey[];
   elements: ModelElement[];
   /** Per element: minX, minY, minZ, maxX, maxY, maxZ in viewer space. */

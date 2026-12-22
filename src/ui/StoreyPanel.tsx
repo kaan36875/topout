@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { Issue } from "../issues/issue";
 import {
   describeCounts,
   type ProgressSummary,
@@ -6,6 +7,7 @@ import {
 } from "../progress/summary";
 import { type LoadedModel, useAppStore } from "../store/app-store";
 import { formatElevation, formatSize } from "./format";
+import { IssuePanel } from "./IssuePanel";
 import { ProgressPanel } from "./ProgressPanel";
 import { StatusBar } from "./StatusBar";
 import { TypeFilter } from "./TypeFilter";
@@ -13,9 +15,10 @@ import { TypeFilter } from "./TypeFilter";
 interface Props {
   model: LoadedModel;
   summary: ProgressSummary | null;
+  onOpenIssue: (issue: Issue) => void;
 }
 
-export function StoreyPanel({ model, summary }: Props) {
+export function StoreyPanel({ model, summary, onOpenIssue }: Props) {
   const storey = useAppStore((s) => s.storey);
   const others = useAppStore((s) => s.others);
   const selectStorey = useAppStore((s) => s.selectStorey);
@@ -107,6 +110,7 @@ export function StoreyPanel({ model, summary }: Props) {
         </ul>
       </div>
 
+      <IssuePanel onOpen={onOpenIssue} />
       <ProgressPanel model={model} summary={summary} />
       <TypeFilter elements={elements} />
 

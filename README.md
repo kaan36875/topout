@@ -4,6 +4,8 @@ Watch a building go up from its IFC model, storey by storey, and show how far
 construction has come. Runs entirely in the browser: files are parsed on your
 machine and never uploaded.
 
+**[Open the live demo](https://topout-2ev.pages.dev)**
+
 ![Build animation, storey isolation and progress colouring](docs/demo.gif)
 
 ## Features

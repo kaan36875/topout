@@ -34,6 +34,8 @@ export interface Frame {
   highlights: Float32Array;
   /** Status code per element to colour by, or null for the IFC colours. */
   statuses: Uint8Array | null;
+  /** Element to mark as selected. */
+  selected: number | null;
 }
 
 /** Hides the solid elements that are not built yet at `progress`. */
@@ -42,6 +44,7 @@ export function frameAt(
   schedule: Schedule,
   progress: number,
   statuses: Uint8Array | null = null,
+  selected: number | null = null,
 ): Frame {
   const states = filtered.slice();
   const highlights = new Float32Array(filtered.length);
@@ -51,5 +54,5 @@ export function frameAt(
     if (appearAt > progress) states[i] = HIDDEN;
     else highlights[i] = highlightAt(appearAt, progress);
   }
-  return { states, highlights, statuses };
+  return { states, highlights, statuses, selected };
 }

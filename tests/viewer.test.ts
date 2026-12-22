@@ -112,6 +112,7 @@ describe("ModelBatches", () => {
       states: new Uint8Array([SOLID, SOLID]),
       highlights,
       statuses: null,
+      selected: null,
     });
     expect(pickAt(0.2)).toMatchObject({ element: 0, distance: 5 });
     expect(pickAt(5.2)?.element).toBe(1);
@@ -121,6 +122,7 @@ describe("ModelBatches", () => {
       states: new Uint8Array([GHOST, HIDDEN]),
       highlights,
       statuses: null,
+      selected: null,
     });
     expect(pickAt(0.2)).toBeNull();
     expect(pickAt(5.2)).toBeNull();
@@ -128,10 +130,10 @@ describe("ModelBatches", () => {
 
   it("moves elements between passes", () => {
     const highlights = new Float32Array(2);
-    batches.apply({ states: new Uint8Array([GHOST, HIDDEN]), highlights, statuses: null });
+    batches.apply({ states: new Uint8Array([GHOST, HIDDEN]), highlights, statuses: null, selected: null });
     expect(opaque.visible).toBe(false);
     expect(visible(translucent)).toEqual([true, false]);
-    batches.apply({ states: new Uint8Array([SOLID, HIDDEN]), highlights, statuses: null });
+    batches.apply({ states: new Uint8Array([SOLID, HIDDEN]), highlights, statuses: null, selected: null });
     expect(opaque.visible).toBe(true);
     expect(translucent.visible).toBe(false);
   });
@@ -139,19 +141,30 @@ describe("ModelBatches", () => {
   it("tints highlighted elements and restores their colour", () => {
     const states = new Uint8Array([SOLID, SOLID]);
     const color = new Color();
-    batches.apply({ states, highlights: new Float32Array([1, 0]), statuses: null });
+    batches.apply({ states, highlights: new Float32Array([1, 0]), statuses: null, selected: null });
     expect(opaque.getColorAt(0, color).getHex()).toBe(0xf26a21);
-    batches.apply({ states, highlights: new Float32Array(2), statuses: null });
+    batches.apply({ states, highlights: new Float32Array(2), statuses: null, selected: null });
     expect(opaque.getColorAt(0, color).getHex()).toBe(0xffffff);
+  });
+
+  it("marks the selected element above every other colour", () => {
+    const states = new Uint8Array([SOLID, SOLID]);
+    const highlights = new Float32Array([1, 0]);
+    const statuses = new Uint8Array([3, 0]);
+    const color = new Color();
+    batches.apply({ states, highlights, statuses, selected: 0 });
+    expect(opaque.getColorAt(0, color).getHex()).toBe(0x19b5c9);
+    batches.apply({ states, highlights, statuses, selected: null });
+    expect(opaque.getColorAt(0, color).getHex()).toBe(0xf26a21);
   });
 
   it("colours elements by status and back", () => {
     const states = new Uint8Array([SOLID, SOLID]);
     const highlights = new Float32Array(2);
     const color = new Color();
-    batches.apply({ states, highlights, statuses: new Uint8Array([3, 0]) });
+    batches.apply({ states, highlights, statuses: new Uint8Array([3, 0]), selected: null });
     expect(opaque.getColorAt(0, color).getHex()).toBe(0x2e8b57);
-    batches.apply({ states, highlights, statuses: null });
+    batches.apply({ states, highlights, statuses: null, selected: null });
     expect(opaque.getColorAt(0, color).getHex()).toBe(0xffffff);
   });
 });

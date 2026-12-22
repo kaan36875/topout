@@ -8,6 +8,9 @@ const OPAQUE_ALPHA = 0.98;
 /** Highlights fade in steps, so settled elements stop causing updates. */
 const HIGHLIGHT_STEPS = 16;
 const HIGHLIGHT_COLOR = new THREE.Color(0xf26a21);
+/** Highlight value of the selected element, above all fading steps. */
+const SELECTED = 255;
+const SELECTED_COLOR = new THREE.Color(0x19b5c9);
 
 /** Stored instead of a status code when an element has its IFC colour. */
 const IFC_COLOR = 255;
@@ -96,14 +99,18 @@ export class ModelBatches {
       states: new Uint8Array(count).fill(SOLID),
       highlights: new Float32Array(count),
       statuses: null,
+      selected: null,
     });
   }
 
   /** Draws a frame. Only elements that differ from the last one are touched. */
-  apply({ states, highlights, statuses }: Frame): void {
+  apply({ states, highlights, statuses, selected }: Frame): void {
     for (let element = 0; element < states.length; element++) {
       const state = states[element];
-      const highlight = Math.round(highlights[element] * HIGHLIGHT_STEPS);
+      const highlight =
+        element === selected
+          ? SELECTED
+          : Math.round(highlights[element] * HIGHLIGHT_STEPS);
       const status = statuses ? statuses[element] : IFC_COLOR;
       if (
         state === this.states[element] &&
@@ -120,7 +127,7 @@ export class ModelBatches {
         this.drawRow(
           this.rowsByElement[i],
           state,
-          highlight / HIGHLIGHT_STEPS,
+          highlight,
           status,
         );
       }
@@ -163,7 +170,8 @@ export class ModelBatches {
     } else {
       this.color.copy(STATUS_COLORS[status]);
     }
-    this.color.lerp(HIGHLIGHT_COLOR, highlight);
+    if (highlight === SELECTED) this.color.copy(SELECTED_COLOR);
+    else this.color.lerp(HIGHLIGHT_COLOR, highlight / HIGHLIGHT_STEPS);
     if (isOpaque) {
       opaque.setColorAt(id, this.color);
     } else {

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useDetailsStore } from "./details-store";
 import { useIssueStore } from "./issue-store";
 import { isIssueFile } from "../issues/issue-file";
 import { fetchDemoModel } from "../demo";
@@ -80,6 +81,7 @@ async function load(
         set({ loading: { fileName: name, progress, downloading: false } }),
       signal,
     );
+    useDetailsStore.getState().openModel(file);
     useIssueStore
       .getState()
       .openModel({ projectId: data.projectId, fileName: file.name });

@@ -9,3 +9,20 @@ export function formatElevation(metres: number): string {
   if (rounded === 0) return "±0.00";
   return `${rounded > 0 ? "+" : "\u2212"}${Math.abs(rounded).toFixed(2)}`;
 }
+
+/** Property value with its unit; numbers are cut to a readable precision. */
+export function formatValue(
+  value: string | number | boolean | null,
+  unit: string,
+): string {
+  if (value === null || value === "") return "\u2013";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string") return unit ? `${value} ${unit}` : value;
+  const small = value !== 0 && Math.abs(value) < 0.001;
+  const number = value.toLocaleString(
+    "en",
+    small ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 3 },
+  );
+  if (!unit) return number;
+  return unit === "°" ? `${number}°` : `${number} ${unit}`;
+}

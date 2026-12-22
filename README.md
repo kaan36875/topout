@@ -18,6 +18,8 @@ machine and never uploaded.
 - Export the animation as WebM video in 1080p or 720p.
 - Colour elements by status from a CSV or JSON file, with completion per
   storey.
+- Click an element to see its type, material, quantities and property sets,
+  with search. They are read on demand, so opening a model stays fast.
 - Pin issues with a title and note to a point of the model. Open issues stay
   visible from far away and through walls. They are saved in the browser and
   can be exported and imported as JSON.
@@ -41,6 +43,9 @@ tested yet.
 - The build order comes from element height and storey, not from a construction
   schedule.
 - Video is recorded in real time, so a busy machine can drop frames.
+- The model stays open in memory for property lookups, which takes about three
+  to ten times the file size. It is released after five minutes without a
+  click and reopened when needed.
 - Issues are kept per browser and model file, so clearing site data removes
   them. Export them to keep or share a copy.
 - Tested in Chrome only so far.

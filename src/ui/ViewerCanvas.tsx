@@ -7,10 +7,12 @@ import {
 } from "react";
 import { toIfcPoint } from "../issues/issue";
 import { useAppStore } from "../store/app-store";
+import { useDetailsStore } from "../store/details-store";
 import { useIssueStore } from "../store/issue-store";
 import { combinedBounds } from "../viewer/bounds";
 import { Viewer, type ViewPreset } from "../viewer/Viewer";
 import type { Frame } from "../viewer/visibility";
+import { DetailsPanel } from "./DetailsPanel";
 import { IssueCard } from "./IssueCard";
 import { IssuePins } from "./IssuePins";
 
@@ -76,20 +78,29 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
     return () => window.removeEventListener("keydown", cancel);
   }, [placing, setPlacing]);
 
-  const placePin = (event: MouseEvent) => {
-    if (!placing || !model || !viewer) return;
+  const onModelClick = (event: MouseEvent) => {
+    if (!model || !viewer) return;
+    // A stray click must not throw away an issue that is being written.
+    if (useIssueStore.getState().draft) return;
     const { x, y } = pressedAt.current;
     const moved = Math.hypot(event.clientX - x, event.clientY - y);
     if (moved > CLICK_TOLERANCE) return;
     const hit = viewer.pick(event.clientX, event.clientY);
     if (!hit) {
-      setMissed(true);
+      if (placing) setMissed(true);
+      else useDetailsStore.getState().clear();
       return;
     }
     const { elements, storeys, origin } = model.data;
     const element = elements[hit.element];
+    const point = toIfcPoint(hit.point.toArray(), origin);
+    if (!placing) {
+      const selection = { element: hit.element, point };
+      void useDetailsStore.getState().select(selection, element.expressId);
+      return;
+    }
     setDraft({
-      point: toIfcPoint(hit.point.toArray(), origin),
+      point,
       globalId: element.globalId,
       ifcType: element.ifcType,
       storey: storeys[element.storey]?.name ?? "",
@@ -116,7 +127,7 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
         onPointerDown={(event) => {
           pressedAt.current = { x: event.clientX, y: event.clientY };
         }}
-        onClick={placePin}
+        onClick={onModelClick}
       />
       {viewer && model && !recording && (
         <IssuePins viewer={viewer} origin={model.data.origin} />
@@ -147,6 +158,7 @@ export function ViewerCanvas({ viewerRef, frameFor }: Props) {
         </p>
       )}
       <IssueCard />
+      {model && <DetailsPanel model={model} />}
       <div
         role="toolbar"
         aria-label="Camera"

@@ -21,6 +21,7 @@ const SI_PREFIX: Record<string, number> = {
 export interface RawUnit {
   UnitType?: { value?: unknown } | null;
   Prefix?: { value?: unknown } | null;
+  Name?: { value?: unknown } | null;
   ConversionFactor?: {
     ValueComponent?: { value?: unknown } | null;
     UnitComponent?: RawUnit | null;
@@ -50,4 +51,51 @@ export function lengthScale(units: RawUnit[]): number {
     if (scale !== null) return scale;
   }
   return 1;
+}
+
+const PREFIX_SYMBOL: Record<string, string> = {
+  GIGA: "G",
+  MEGA: "M",
+  KILO: "k",
+  HECTO: "h",
+  DECI: "d",
+  CENTI: "c",
+  MILLI: "m",
+  MICRO: "µ",
+  NANO: "n",
+};
+
+const UNIT_SYMBOL: Record<string, string> = {
+  METRE: "m",
+  SQUARE_METRE: "m²",
+  CUBIC_METRE: "m³",
+  GRAM: "g",
+  SECOND: "s",
+  RADIAN: "rad",
+  DEGREE: "°",
+  DEGREE_CELSIUS: "°C",
+  KELVIN: "K",
+  NEWTON: "N",
+  PASCAL: "Pa",
+  WATT: "W",
+  JOULE: "J",
+  INCH: "in",
+  FOOT: "ft",
+  SQUARE_INCH: "in²",
+  SQUARE_FOOT: "ft²",
+  CUBIC_INCH: "in³",
+  CUBIC_FOOT: "ft³",
+  POUND: "lb",
+};
+
+/** Symbol such as "mm" or "ft²"; the unit's own name if it is not known. */
+export function unitSymbol(unit: RawUnit): string {
+  const name = unit.Name?.value;
+  if (typeof name !== "string") return "";
+  const known = UNIT_SYMBOL[name.toUpperCase().replaceAll(" ", "_")];
+  if (!known) return name.toLowerCase().replaceAll("_", " ");
+  const prefix = unit.Prefix?.value;
+  return typeof prefix === "string"
+    ? (PREFIX_SYMBOL[prefix] ?? "") + known
+    : known;
 }

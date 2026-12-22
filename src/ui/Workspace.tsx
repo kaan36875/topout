@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { toViewerPoint } from "../issues/issue";
 import { summarize } from "../progress/summary";
 import { type LoadedModel, useAppStore } from "../store/app-store";
+import { useDetailsStore } from "../store/details-store";
 import { useIssueStore } from "../store/issue-store";
 import { buildSchedule } from "../timeline/schedule";
 import { frameAt, resolveVisibility, SOLID } from "../viewer/visibility";
@@ -32,10 +33,12 @@ export default function Workspace({ model }: { model: LoadedModel }) {
       buildSchedule(elements, bounds, buildOrder, (i) => filtered[i] === SOLID),
     [elements, bounds, buildOrder, filtered],
   );
+  const selected = useDetailsStore((s) => s.selection?.element ?? null);
   const statuses = colorByStatus ? (status?.statuses ?? null) : null;
   const frameFor = useCallback(
-    (progress: number) => frameAt(filtered, schedule, progress, statuses),
-    [filtered, schedule, statuses],
+    (progress: number) =>
+      frameAt(filtered, schedule, progress, statuses, selected),
+    [filtered, schedule, statuses, selected],
   );
   const summary = useMemo(
     () => status && summarize(elements, status.statuses, storeys.length),
@@ -66,6 +69,8 @@ export default function Workspace({ model }: { model: LoadedModel }) {
           onExport={() => {
             const { seek, progress } = useAppStore.getState();
             seek(progress);
+            // The selection colour does not belong in the video.
+            useDetailsStore.getState().clear();
             setExporting(true);
           }}
         />

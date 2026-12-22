@@ -1,9 +1,12 @@
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, lazy, Suspense, useRef, useState } from "react";
 import { APP_NAME } from "./config";
 import { useAppStore } from "./store/app-store";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { LoadingOverlay } from "./ui/LoadingOverlay";
 import { OpenScreen } from "./ui/OpenScreen";
-import { Workspace } from "./ui/Workspace";
+
+// Keeps three.js out of the first download.
+const Workspace = lazy(() => import("./ui/Workspace"));
 
 export function App() {
   const model = useAppStore((s) => s.model);
@@ -67,7 +70,11 @@ export function App() {
               Open another file
             </button>
           </header>
-          <Workspace model={model} />
+          <ErrorBoundary>
+            <Suspense>
+              <Workspace model={model} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       ) : (
         <OpenScreen onBrowse={browse} />

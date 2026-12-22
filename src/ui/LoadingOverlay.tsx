@@ -12,7 +12,7 @@ export function LoadingOverlay() {
   const cancelLoad = useAppStore((s) => s.cancelLoad);
   if (!loading) return null;
 
-  const { progress, fileName } = loading;
+  const { progress, fileName, downloading } = loading;
   const fraction = progress?.fraction ?? null;
   const percent = fraction === null ? null : Math.round(fraction * 100);
   return (
@@ -21,7 +21,11 @@ export function LoadingOverlay() {
         <p className="truncate font-semibold">{fileName}</p>
         <div className="mt-1 flex justify-between text-steel">
           <span role="status">
-            {progress ? STAGES[progress.stage] : "Starting"}
+            {downloading
+              ? "Downloading"
+              : progress
+                ? STAGES[progress.stage]
+                : "Starting"}
           </span>
           {percent !== null && (
             <span className="font-numeric tabular-nums">{percent}%</span>

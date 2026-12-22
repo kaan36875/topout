@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { fetchDemoModel } from "../demo";
 import { loadIfc } from "../ifc/client";
 import type { Category, LoadProgress, ParsedModel } from "../ifc/types";
 import { matchProgress, type MatchResult } from "../progress/match";
@@ -11,6 +12,7 @@ export interface LoadedModel {
   fileName: string;
   fileSize: number;
   data: ParsedModel;
+  isDemo: boolean;
 }
 
 export interface LoadedStatus extends MatchResult {
@@ -20,7 +22,11 @@ export interface LoadedStatus extends MatchResult {
 interface AppState extends ViewFilter {
   model: LoadedModel | null;
   /** Set while a file is being read. */
-  loading: { fileName: string; progress: LoadProgress | null } | null;
+  loading: {
+    fileName: string;
+    progress: LoadProgress | null;
+    downloading: boolean;
+  } | null;
   error: string | null;
   /** Progress file applied to the model. */
   status: LoadedStatus | null;
@@ -34,6 +40,7 @@ interface AppState extends ViewFilter {
   speed: number;
   buildOrder: BuildOrder;
   openFile: (file: File) => Promise<void>;
+  openDemo: () => Promise<void>;
   openProgress: (file: File) => Promise<void>;
   clearProgress: () => void;
   setColorByStatus: (colorByStatus: boolean) => void;
@@ -51,6 +58,46 @@ interface AppState extends ViewFilter {
 }
 
 let activeLoad: AbortController | null = null;
+
+/** Loads a model, replacing the current one only when it succeeds. */
+async function load(
+  name: string,
+  getFile: (signal: AbortSignal) => Promise<File>,
+  isDemo: boolean,
+): Promise<void> {
+  const set = useAppStore.setState;
+  activeLoad?.abort();
+  const { signal } = (activeLoad = new AbortController());
+  const loading = { fileName: name, progress: null, downloading: isDemo };
+  set({ loading, error: null, playing: false });
+  try {
+    const file = await getFile(signal);
+    const data = await loadIfc(
+      file,
+      (progress) =>
+        set({ loading: { fileName: name, progress, downloading: false } }),
+      signal,
+    );
+    set({
+      model: { fileName: file.name, fileSize: file.size, data, isDemo },
+      loading: null,
+      storey: null,
+      hiddenCategories: new Set(),
+      status: null,
+      statusError: null,
+      progress: 1,
+      playing: false,
+    });
+  } catch (error) {
+    if (signal.aborted) return;
+    set({
+      loading: null,
+      error: `"${name}" could not be opened. ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    });
+  }
+}
 
 export const useAppStore = create<AppState>((set, get) => ({
   model: null,
@@ -70,48 +117,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   openFile: async (file) => {
     if (get().recording) return;
-    activeLoad?.abort();
     if (!file.name.toLowerCase().endsWith(".ifc")) {
-      activeLoad = null;
+      get().cancelLoad();
       set({
-        loading: null,
         error: `"${file.name}" is not an .ifc file. Export the model as IFC and try again.`,
       });
       return;
     }
-    const load = new AbortController();
-    activeLoad = load;
-    set({
-      loading: { fileName: file.name, progress: null },
-      error: null,
-      playing: false,
-    });
-    try {
-      const data = await loadIfc(
-        file,
-        (progress) => set({ loading: { fileName: file.name, progress } }),
-        load.signal,
-      );
-      set({
-        model: { fileName: file.name, fileSize: file.size, data },
-        loading: null,
-        storey: null,
-        hiddenCategories: new Set(),
-        status: null,
-        statusError: null,
-        progress: 1,
-        playing: false,
-      });
-    } catch (error) {
-      if (load.signal.aborted) return;
-      set({
-        loading: null,
-        error: `"${file.name}" could not be opened. ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      });
-    }
+    await load(file.name, async () => file, false);
   },
+  openDemo: () => load("Demo model", fetchDemoModel, true),
   openProgress: async (file) => {
     const { model, recording } = get();
     if (!model || recording) return;

@@ -1,13 +1,46 @@
 # Topout
 
-Browser-based IFC viewer for construction progress and build animations.
-Files are parsed on your machine in a Web Worker and are never uploaded.
+Watch a building go up from its IFC model, storey by storey, and show how far
+construction has come. Runs entirely in the browser: files are parsed on your
+machine and never uploaded.
 
-**Status:** early development. Working today: opening IFC files, 3D view,
-storey list with isolation, type filters, build animation, video export (WebM), camera
-presets, progress colouring from CSV or JSON.
+![Build animation, storey isolation and progress colouring](docs/demo.gif)
+
+## Features
+
+- Open IFC files by drag and drop. Parsing runs in a Web Worker.
+- Isolate a storey, with the others transparent or hidden.
+- Switch columns, beams, slabs, walls, foundations and rebar on and off.
+- Play the build bottom to top or storey by storey, with speed control and a
+  timeline.
+- Export the animation as WebM video in 1080p or 720p.
+- Colour elements by status from a CSV or JSON file, with completion per
+  storey.
+- Isometric, front and top views, and focus on a storey.
+
+## Performance
+
+Measured in Chrome on a laptop with Intel Iris Xe graphics:
+
+| Model | Size | Elements | Load time |
+|---|---|---|---|
+| Clinic, structural | 18 MB | 1,078 | about 2.5 s |
+| Schependomlaan | 47 MB | 3,504 | about 2 s |
+| Schependomlaan, repeated three times | 145 MB | 10,512 | about 6 s |
+
+The last one is synthetic; a single real model above 100 MB has not been
+tested yet.
+
+## Limits
+
+- The build order comes from element height and storey, not from a construction
+  schedule.
+- Video is recorded in real time, so a busy machine can drop frames.
+- Tested in Chrome only so far.
 
 ## Development
+
+Needs Node.js 22 or newer.
 
 ```
 npm install
@@ -16,6 +49,11 @@ npm test
 npm run lint
 npm run build
 ```
+
+`npm run build` writes a static site to `dist`. On Cloudflare Pages use the
+build command `npm run build` and the output directory `dist`.
+`public/_headers` sets a content security policy there that blocks requests to
+other servers.
 
 ## Progress files
 
@@ -59,8 +97,20 @@ The product name is set in `src/config.ts` and in the `<title>` of `index.html`.
 
 ## Third-party files
 
+- `public/demo/clinic-structural.ifc.gz` is `Clinic_Structural.ifc` from
+  BSI (2020) "Medical-Dental Test Files," buildingSMART International,
+  [Community-Sample-Test-Files](https://github.com/buildingsmart-community/Community-Sample-Test-Files),
+  licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Compressed with gzip and renamed; the model itself is unchanged. It is also
+  shown in `docs/demo.gif`. The example progress file next to it is made up.
+
 - `tests/fixtures/building-structural.ifc` is `Building-Structural.ifc`
   (IFC 4 ADD2 TC1, Simple-Scene), unmodified, from
   [buildingSMART/Sample-Test-Files](https://github.com/buildingSMART/Sample-Test-Files).
   © buildingSMART International Ltd., licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The third-party files listed above keep their own
+license.

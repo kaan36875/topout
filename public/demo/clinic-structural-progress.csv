@@ -1,0 +1,8 @@
+storey,type,status
+TOF Footing,,completed
+First Floor,,completed
+First Floor,wall,modelled
+Second Floor,column,completed
+Second Floor,beam,modelled
+Second Floor,slab,planned
+Roof - Main,,planned

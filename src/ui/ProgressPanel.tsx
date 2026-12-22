@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { fetchDemoProgress } from "../demo";
 import { downloadBlob } from "../download";
 import { STATUS_STYLES } from "../progress/status";
 import { type ProgressSummary, percentCompleted } from "../progress/summary";
@@ -32,6 +33,16 @@ export function ProgressPanel({ model, summary }: Props) {
     );
   };
 
+  const openDemoProgress = async () => {
+    try {
+      await openProgress(await fetchDemoProgress());
+    } catch {
+      useAppStore.setState({
+        statusError: "The example could not be downloaded. Try again.",
+      });
+    }
+  };
+
   return (
     <section
       aria-label="Progress"
@@ -52,7 +63,7 @@ export function ProgressPanel({ model, summary }: Props) {
       {status && summary ? (
         <>
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-base font-semibold">
+            <h3 className="shrink-0 text-base font-semibold">
               {percentCompleted(summary.total)}% completed
             </h3>
             <span className="min-w-0 truncate text-steel" title={status.fileName}>
@@ -128,7 +139,7 @@ export function ProgressPanel({ model, summary }: Props) {
           <p className="mt-0.5 text-steel">
             Colour elements by status from a CSV or JSON file.
           </p>
-          <div className="mt-2 flex gap-4">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <button
               type="button"
               className={LINK}
@@ -139,6 +150,15 @@ export function ProgressPanel({ model, summary }: Props) {
             <button type="button" className={LINK} onClick={downloadTemplate}>
               Download template
             </button>
+            {model.isDemo && (
+              <button
+                type="button"
+                className={LINK}
+                onClick={() => void openDemoProgress()}
+              >
+                Use example progress
+              </button>
+            )}
           </div>
         </>
       )}

@@ -9,7 +9,7 @@ import { StoreyPanel } from "./StoreyPanel";
 import { TimelineBar } from "./TimelineBar";
 import { ViewerCanvas } from "./ViewerCanvas";
 
-export function Workspace({ model }: { model: LoadedModel }) {
+export default function Workspace({ model }: { model: LoadedModel }) {
   const storey = useAppStore((s) => s.storey);
   const others = useAppStore((s) => s.others);
   const hiddenCategories = useAppStore((s) => s.hiddenCategories);

@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { downloadBlob } from "../download";
 import {
-  downloadBlob,
   findVideoFormat,
   HOLD_SECONDS,
   recordBuild,
@@ -9,23 +9,20 @@ import {
 } from "../export/record";
 import { useAppStore } from "../store/app-store";
 import { BUILD_SECONDS } from "../timeline/playback";
-import type { Schedule } from "../timeline/schedule";
 import type { Viewer } from "../viewer/Viewer";
-import { frameAt } from "../viewer/visibility";
+import type { Frame } from "../viewer/visibility";
 
 interface Props {
   viewerRef: RefObject<Viewer | null>;
   fileName: string;
-  filtered: Uint8Array;
-  schedule: Schedule;
+  frameFor: (progress: number) => Frame;
   onClose: () => void;
 }
 
 export function ExportDialog({
   viewerRef,
   fileName,
-  filtered,
-  schedule,
+  frameFor,
   onClose,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -63,8 +60,7 @@ export function ExportDialog({
         format,
         bitsPerSecond: size.bitsPerSecond,
         seconds,
-        draw: (progress) =>
-          viewer.drawNow(frameAt(filtered, schedule, progress)),
+        draw: (progress) => viewer.drawNow(frameFor(progress)),
         onProgress: setFraction,
         signal: recording.signal,
       });
@@ -77,7 +73,7 @@ export function ExportDialog({
       }
     } finally {
       viewer.endCapture();
-      viewer.show(frameAt(filtered, schedule, useAppStore.getState().progress));
+      viewer.show(frameFor(useAppStore.getState().progress));
       setRecording(false);
       setFraction(null);
     }

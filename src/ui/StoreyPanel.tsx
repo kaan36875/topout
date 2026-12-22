@@ -1,9 +1,21 @@
 import { useMemo } from "react";
+import {
+  describeCounts,
+  type ProgressSummary,
+  percentCompleted,
+} from "../progress/summary";
 import { type LoadedModel, useAppStore } from "../store/app-store";
 import { formatElevation, formatSize } from "./format";
+import { ProgressPanel } from "./ProgressPanel";
+import { StatusBar } from "./StatusBar";
 import { TypeFilter } from "./TypeFilter";
 
-export function StoreyPanel({ model }: { model: LoadedModel }) {
+interface Props {
+  model: LoadedModel;
+  summary: ProgressSummary | null;
+}
+
+export function StoreyPanel({ model, summary }: Props) {
   const storey = useAppStore((s) => s.storey);
   const others = useAppStore((s) => s.others);
   const selectStorey = useAppStore((s) => s.selectStorey);
@@ -24,7 +36,7 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
   const rows = storeys.map((s, index) => ({ ...s, index })).reverse();
 
   return (
-    <aside className="min-h-0 border-line bg-white max-md:overflow-y-auto md:flex md:flex-col max-md:border-t md:border-r">
+    <aside className="min-h-0 border-line bg-white overflow-y-auto md:flex md:flex-col max-md:border-t md:border-r">
       <div className="border-b border-line px-4 py-3">
         <h2 className="truncate font-semibold" title={model.fileName}>
           {model.fileName}
@@ -35,7 +47,7 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
         </p>
       </div>
 
-      <div className="py-2 md:min-h-0 md:flex-1 md:overflow-y-auto">
+      <div className="shrink-0 py-2 md:min-h-56 md:flex-1 md:shrink md:overflow-y-auto">
         <button
           type="button"
           aria-pressed={storey === null}
@@ -60,25 +72,42 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
                 }
                 className="storey-row"
               >
-                <span className="w-16 shrink-0 text-right font-numeric tabular-nums text-steel">
+                <span className="w-13 shrink-0 text-right font-numeric tabular-nums text-steel">
                   {formatElevation(row.elevation)}
                 </span>
                 <span className="level-mark" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate" title={row.name}>
                   {row.name}
                 </span>
-                <span
-                  className="font-numeric tabular-nums text-steel"
-                  title={`${counts[row.index]} elements`}
-                >
-                  {counts[row.index].toLocaleString("en")}
-                </span>
+                {summary ? (
+                  <span
+                    className="flex w-12 shrink-0 flex-col items-end gap-1"
+                    title={describeCounts(summary.storeys[row.index])}
+                  >
+                    <span className="font-numeric text-sm leading-none tabular-nums text-steel">
+                      {counts[row.index] > 0
+                        ? `${percentCompleted(summary.storeys[row.index])}%`
+                        : "\u2013"}
+                    </span>
+                    {counts[row.index] > 0 && (
+                      <StatusBar counts={summary.storeys[row.index]} />
+                    )}
+                  </span>
+                ) : (
+                  <span
+                    className="font-numeric tabular-nums text-steel"
+                    title={`${counts[row.index]} elements`}
+                  >
+                    {counts[row.index].toLocaleString("en")}
+                  </span>
+                )}
               </button>
             </li>
           ))}
         </ul>
       </div>
 
+      <ProgressPanel model={model} summary={summary} />
       <TypeFilter elements={elements} />
 
       <div className="space-y-2 border-t border-line px-4 py-3 text-sm">

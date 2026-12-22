@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { GeometryChunk, InstanceTable, ParsedModel } from "../ifc/types";
+import { STATUS_STYLES } from "../progress/status";
 import { type Frame, GHOST, HIDDEN, SOLID } from "./visibility";
 
 const GHOST_ALPHA = 0.07;
@@ -7,6 +8,13 @@ const OPAQUE_ALPHA = 0.98;
 /** Highlights fade in steps, so settled elements stop causing updates. */
 const HIGHLIGHT_STEPS = 16;
 const HIGHLIGHT_COLOR = new THREE.Color(0xf26a21);
+
+/** Stored instead of a status code when an element has its IFC colour. */
+const IFC_COLOR = 255;
+const STATUS_COLORS = STATUS_STYLES.reduce<THREE.Color[]>((colors, style) => {
+  colors[style.code] = new THREE.Color(style.color);
+  return colors;
+}, []);
 
 /** Internals of three's BatchedMesh; three is pinned to an exact version. */
 interface BatchInternals {
@@ -40,6 +48,7 @@ export class ModelBatches {
   /** What is currently drawn, per element. */
   private readonly states: Uint8Array;
   private readonly highlights: Uint8Array;
+  private readonly statuses: Uint8Array;
   private readonly color = new THREE.Color();
   private readonly rgba = new THREE.Vector4();
   private readonly opaqueMaterial = new THREE.MeshLambertMaterial({
@@ -62,6 +71,7 @@ export class ModelBatches {
     );
     this.states = new Uint8Array(count).fill(HIDDEN);
     this.highlights = new Uint8Array(count);
+    this.statuses = new Uint8Array(count).fill(IFC_COLOR);
     const rowsByChunk: number[][] = model.chunks.map(() => []);
     for (let row = 0; row < model.instances.count; row++) {
       rowsByChunk[model.instances.chunk[row]].push(row);
@@ -77,25 +87,34 @@ export class ModelBatches {
     this.apply({
       states: new Uint8Array(count).fill(SOLID),
       highlights: new Float32Array(count),
+      statuses: null,
     });
   }
 
   /** Draws a frame. Only elements that differ from the last one are touched. */
-  apply({ states, highlights }: Frame): void {
+  apply({ states, highlights, statuses }: Frame): void {
     for (let element = 0; element < states.length; element++) {
       const state = states[element];
       const highlight = Math.round(highlights[element] * HIGHLIGHT_STEPS);
+      const status = statuses ? statuses[element] : IFC_COLOR;
       if (
         state === this.states[element] &&
-        highlight === this.highlights[element]
+        highlight === this.highlights[element] &&
+        status === this.statuses[element]
       ) {
         continue;
       }
       this.states[element] = state;
       this.highlights[element] = highlight;
+      this.statuses[element] = status;
       const end = this.rowOffsets[element + 1];
       for (let i = this.rowOffsets[element]; i < end; i++) {
-        this.drawRow(this.rowsByElement[i], state, highlight / HIGHLIGHT_STEPS);
+        this.drawRow(
+          this.rowsByElement[i],
+          state,
+          highlight / HIGHLIGHT_STEPS,
+          status,
+        );
       }
     }
     for (const { opaque, translucent, opaqueCount, translucentCount } of this
@@ -105,7 +124,12 @@ export class ModelBatches {
     }
   }
 
-  private drawRow(row: number, state: number, highlight: number): void {
+  private drawRow(
+    row: number,
+    state: number,
+    highlight: number,
+    status: number,
+  ): void {
     const { chunk, colors } = this.instances;
     const batch = this.batches[chunk[row]];
     const id = this.batchIds[row];
@@ -121,14 +145,17 @@ export class ModelBatches {
     translucent.setVisibleAt(id, isTranslucent);
     if (state === HIDDEN) return;
 
-    this.color
-      .setRGB(
+    if (status === IFC_COLOR) {
+      this.color.setRGB(
         colors[row * 4],
         colors[row * 4 + 1],
         colors[row * 4 + 2],
         THREE.SRGBColorSpace,
-      )
-      .lerp(HIGHLIGHT_COLOR, highlight);
+      );
+    } else {
+      this.color.copy(STATUS_COLORS[status]);
+    }
+    this.color.lerp(HIGHLIGHT_COLOR, highlight);
     if (isOpaque) {
       opaque.setColorAt(id, this.color);
     } else {

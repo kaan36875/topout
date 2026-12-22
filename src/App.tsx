@@ -9,6 +9,7 @@ export function App() {
   const model = useAppStore((s) => s.model);
   const error = useAppStore((s) => s.error);
   const openFile = useAppStore((s) => s.openFile);
+  const openProgress = useAppStore((s) => s.openProgress);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const browse = () => inputRef.current?.click();
@@ -17,7 +18,9 @@ export function App() {
     event.preventDefault();
     setDragging(false);
     const file = event.dataTransfer.files[0];
-    if (file) void openFile(file);
+    if (!file) return;
+    if (model && /\.(csv|json)$/i.test(file.name)) void openProgress(file);
+    else void openFile(file);
   };
 
   return (

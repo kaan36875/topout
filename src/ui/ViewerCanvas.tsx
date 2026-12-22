@@ -1,9 +1,8 @@
 import { type RefObject, useEffect, useRef } from "react";
-import type { Schedule } from "../timeline/schedule";
 import { useAppStore } from "../store/app-store";
 import { combinedBounds } from "../viewer/bounds";
 import { Viewer, type ViewPreset } from "../viewer/Viewer";
-import { frameAt } from "../viewer/visibility";
+import type { Frame } from "../viewer/visibility";
 
 const PRESETS: { id: ViewPreset; label: string }[] = [
   { id: "iso", label: "Isometric" },
@@ -16,12 +15,11 @@ const BUTTON =
 
 interface Props {
   viewerRef: RefObject<Viewer | null>;
-  /** Element states after the storey and type filters. */
-  filtered: Uint8Array;
-  schedule: Schedule;
+  /** What to draw at a point of the build animation. */
+  frameFor: (progress: number) => Frame;
 }
 
-export function ViewerCanvas({ viewerRef, filtered, schedule }: Props) {
+export function ViewerCanvas({ viewerRef, frameFor }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const model = useAppStore((s) => s.model);
   const storey = useAppStore((s) => s.storey);
@@ -45,8 +43,8 @@ export function ViewerCanvas({ viewerRef, filtered, schedule }: Props) {
 
   useEffect(() => {
     if (!model) return;
-    viewerRef.current?.show(frameAt(filtered, schedule, progress));
-  }, [viewerRef, model, filtered, schedule, progress]);
+    viewerRef.current?.show(frameFor(progress));
+  }, [viewerRef, model, frameFor, progress]);
 
   const frame = (target: number | null, preset?: ViewPreset) => {
     if (!model) return;

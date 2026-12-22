@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { summarize } from "../progress/summary";
 import { type LoadedModel, useAppStore } from "../store/app-store";
 import { buildSchedule } from "../timeline/schedule";
-import { resolveVisibility, SOLID } from "../viewer/visibility";
+import { frameAt, resolveVisibility, SOLID } from "../viewer/visibility";
 import type { Viewer } from "../viewer/Viewer";
 import { ExportDialog } from "./ExportDialog";
 import { StoreyPanel } from "./StoreyPanel";
@@ -13,7 +14,9 @@ export function Workspace({ model }: { model: LoadedModel }) {
   const others = useAppStore((s) => s.others);
   const hiddenCategories = useAppStore((s) => s.hiddenCategories);
   const buildOrder = useAppStore((s) => s.buildOrder);
-  const { elements, bounds } = model.data;
+  const status = useAppStore((s) => s.status);
+  const colorByStatus = useAppStore((s) => s.colorByStatus);
+  const { elements, bounds, storeys } = model.data;
   const viewerRef = useRef<Viewer | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -27,18 +30,23 @@ export function Workspace({ model }: { model: LoadedModel }) {
       buildSchedule(elements, bounds, buildOrder, (i) => filtered[i] === SOLID),
     [elements, bounds, buildOrder, filtered],
   );
+  const statuses = colorByStatus ? (status?.statuses ?? null) : null;
+  const frameFor = useCallback(
+    (progress: number) => frameAt(filtered, schedule, progress, statuses),
+    [filtered, schedule, statuses],
+  );
+  const summary = useMemo(
+    () => status && summarize(elements, status.statuses, storeys.length),
+    [elements, storeys, status],
+  );
 
   return (
     <div className="grid min-h-0 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_35%] md:grid-cols-[19rem_minmax(0,1fr)]">
       <div className="contents max-md:[&>aside]:order-2">
-        <StoreyPanel model={model} />
+        <StoreyPanel model={model} summary={summary} />
       </div>
       <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto]">
-        <ViewerCanvas
-          viewerRef={viewerRef}
-          filtered={filtered}
-          schedule={schedule}
-        />
+        <ViewerCanvas viewerRef={viewerRef} frameFor={frameFor} />
         <TimelineBar
           model={model}
           schedule={schedule}
@@ -53,8 +61,7 @@ export function Workspace({ model }: { model: LoadedModel }) {
         <ExportDialog
           viewerRef={viewerRef}
           fileName={model.fileName}
-          filtered={filtered}
-          schedule={schedule}
+          frameFor={frameFor}
           onClose={() => setExporting(false)}
         />
       )}

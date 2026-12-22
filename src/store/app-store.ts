@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { loadIfc } from "../ifc/client";
 import type { Category, LoadProgress, ParsedModel } from "../ifc/types";
+import { matchProgress, type MatchResult } from "../progress/match";
+import { decodeText, parseProgress } from "../progress/parse-progress";
 import { advance } from "../timeline/playback";
 import type { BuildOrder } from "../timeline/schedule";
 import type { ViewFilter } from "../viewer/visibility";
@@ -11,11 +13,19 @@ export interface LoadedModel {
   data: ParsedModel;
 }
 
+export interface LoadedStatus extends MatchResult {
+  fileName: string;
+}
+
 interface AppState extends ViewFilter {
   model: LoadedModel | null;
   /** Set while a file is being read. */
   loading: { fileName: string; progress: LoadProgress | null } | null;
   error: string | null;
+  /** Progress file applied to the model. */
+  status: LoadedStatus | null;
+  statusError: string | null;
+  colorByStatus: boolean;
   /** Position in the build animation; 1 is the finished model. */
   progress: number;
   playing: boolean;
@@ -24,6 +34,9 @@ interface AppState extends ViewFilter {
   speed: number;
   buildOrder: BuildOrder;
   openFile: (file: File) => Promise<void>;
+  openProgress: (file: File) => Promise<void>;
+  clearProgress: () => void;
+  setColorByStatus: (colorByStatus: boolean) => void;
   cancelLoad: () => void;
   selectStorey: (storey: number | null) => void;
   setOthers: (others: ViewFilter["others"]) => void;
@@ -46,6 +59,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   storey: null,
   others: "ghost",
   hiddenCategories: new Set(),
+  status: null,
+  statusError: null,
+  colorByStatus: true,
   progress: 1,
   playing: false,
   recording: false,
@@ -81,6 +97,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         loading: null,
         storey: null,
         hiddenCategories: new Set(),
+        status: null,
+        statusError: null,
         progress: 1,
         playing: false,
       });
@@ -94,6 +112,34 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
     }
   },
+  openProgress: async (file) => {
+    const { model, recording } = get();
+    if (!model || recording) return;
+    try {
+      const text = decodeText(new Uint8Array(await file.arrayBuffer()));
+      const { elements, storeys } = model.data;
+      const result = matchProgress(
+        parseProgress(text, file.name),
+        elements,
+        storeys,
+      );
+      // Another model may have been opened while the file was read.
+      if (get().model !== model) return;
+      set({
+        status: { fileName: file.name, ...result },
+        statusError: null,
+        colorByStatus: true,
+      });
+    } catch (error) {
+      set({
+        statusError: `"${file.name}" could not be read. ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      });
+    }
+  },
+  clearProgress: () => set({ status: null, statusError: null }),
+  setColorByStatus: (colorByStatus) => set({ colorByStatus }),
   cancelLoad: () => {
     activeLoad?.abort();
     activeLoad = null;

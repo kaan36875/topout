@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-numeric: "Barlow Semi Condensed", "Barlow", sans-serif;
+  --color-ink: #1b232b;
+  --color-steel: #56626e;
+  --color-line: #d3d9de;
+  --color-mist: #edf0f2;
+  /* Red-oxide steel primer. */
+  --color-primer: #a63d2b;
+  --color-primer-dark: #842c1d;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--color-primer);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .storey-row {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.4375rem 1rem;
+    text-align: left;
+  }
+  .storey-row:hover {
+    background: var(--color-mist);
+  }
+  .storey-row:focus-visible {
+    outline-offset: -2px;
+  }
+  .storey-row[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--color-primer) 11%, white);
+    font-weight: 600;
+  }
+
+  /* Section-drawing level marker: a triangle standing on its level line. */
+  .level-mark {
+    width: 0.875rem;
+    height: 0.5625rem;
+    flex-shrink: 0;
+    border-bottom: 1.5px solid var(--color-steel);
+    position: relative;
+  }
+  .level-mark::before {
+    content: "";
+    position: absolute;
+    inset: 0 0.1875rem;
+    background: var(--color-steel);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  [aria-pressed="true"] > .level-mark {
+    border-color: var(--color-primer);
+  }
+  [aria-pressed="true"] > .level-mark::before {
+    background: var(--color-primer);
+  }
+
+  .load-bar {
+    display: block;
+    width: 100%;
+    height: 0.375rem;
+    accent-color: var(--color-primer);
+  }
+}

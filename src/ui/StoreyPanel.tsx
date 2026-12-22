@@ -1,0 +1,97 @@
+import { useMemo } from "react";
+import { type LoadedModel, useAppStore } from "../store/app-store";
+import { formatElevation, formatSize } from "./format";
+
+export function StoreyPanel({ model }: { model: LoadedModel }) {
+  const { storey, others, selectStorey, setOthers } = useAppStore();
+  const { storeys, elements, schema } = model.data;
+
+  const { counts, estimated } = useMemo(() => {
+    const counts = new Array<number>(storeys.length).fill(0);
+    let estimated = 0;
+    for (const element of elements) {
+      if (element.storey >= 0) counts[element.storey]++;
+      if (element.storeyEstimated) estimated++;
+    }
+    return { counts, estimated };
+  }, [storeys, elements]);
+
+  // Highest storey first, like a building section.
+  const rows = storeys.map((s, index) => ({ ...s, index })).reverse();
+
+  return (
+    <aside className="flex min-h-0 flex-col border-line bg-white max-md:border-t md:border-r">
+      <div className="border-b border-line px-4 py-3">
+        <h2 className="truncate font-semibold" title={model.fileName}>
+          {model.fileName}
+        </h2>
+        <p className="mt-0.5 text-sm text-steel">
+          {schema}, {formatSize(model.fileSize)},{" "}
+          {elements.length.toLocaleString("en")} elements
+        </p>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto py-2">
+        <button
+          type="button"
+          aria-pressed={storey === null}
+          onClick={() => selectStorey(null)}
+          className="storey-row"
+        >
+          <span className="flex-1 truncate">Whole model</span>
+        </button>
+        {rows.length === 0 && (
+          <p className="px-4 py-2 text-sm text-steel">
+            This file does not define any storeys.
+          </p>
+        )}
+        <ul>
+          {rows.map((row) => (
+            <li key={row.expressId}>
+              <button
+                type="button"
+                aria-pressed={storey === row.index}
+                onClick={() =>
+                  selectStorey(storey === row.index ? null : row.index)
+                }
+                className="storey-row"
+              >
+                <span className="w-16 shrink-0 text-right font-numeric tabular-nums text-steel">
+                  {formatElevation(row.elevation)}
+                </span>
+                <span className="level-mark" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate" title={row.name}>
+                  {row.name}
+                </span>
+                <span
+                  className="font-numeric tabular-nums text-steel"
+                  title={`${counts[row.index]} elements`}
+                >
+                  {counts[row.index].toLocaleString("en")}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-2 border-t border-line px-4 py-3 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-primer"
+            checked={others === "ghost"}
+            onChange={(e) => setOthers(e.target.checked ? "ghost" : "hide")}
+          />
+          Show other storeys as transparent
+        </label>
+        {estimated > 0 && (
+          <p className="text-steel">
+            {estimated.toLocaleString("en")} elements have no storey in the file
+            and were placed by height.
+          </p>
+        )}
+      </div>
+    </aside>
+  );
+}

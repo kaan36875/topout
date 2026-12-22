@@ -1,7 +1,7 @@
 import type { BatchedMesh } from "three";
-import { Matrix4 } from "three";
+import { Color, Matrix4 } from "three";
 import { describe, expect, it } from "vitest";
-import type { ParsedModel } from "../src/ifc/types";
+import type { Category, ModelElement, ParsedModel } from "../src/ifc/types";
 import { combinedBounds } from "../src/viewer/bounds";
 import { ModelBatches } from "../src/viewer/model-batches";
 import {
@@ -11,20 +11,37 @@ import {
   SOLID,
 } from "../src/viewer/visibility";
 
-const elements = [{ storey: 0 }, { storey: 1 }, { storey: 1 }];
+const elements: Pick<ModelElement, "storey" | "category">[] = [
+  { storey: 0, category: "column" },
+  { storey: 1, category: "beam" },
+  { storey: 1, category: "slab" },
+];
+const hiddenCategories = new Set<Category>();
 
 describe("resolveVisibility", () => {
   it("shows everything without a storey selection", () => {
-    const states = resolveVisibility(elements, { storey: null, others: "hide" });
+    const states = resolveVisibility(elements, {
+      storey: null,
+      others: "hide",
+      hiddenCategories,
+    });
     expect([...states]).toEqual([SOLID, SOLID, SOLID]);
   });
   it("ghosts or hides the other storeys", () => {
     expect([
-      ...resolveVisibility(elements, { storey: 1, others: "ghost" }),
+      ...resolveVisibility(elements, { storey: 1, others: "ghost", hiddenCategories }),
     ]).toEqual([GHOST, SOLID, SOLID]);
     expect([
-      ...resolveVisibility(elements, { storey: 0, others: "hide" }),
+      ...resolveVisibility(elements, { storey: 0, others: "hide", hiddenCategories }),
     ]).toEqual([SOLID, HIDDEN, HIDDEN]);
+  });
+  it("hides switched-off types on every storey", () => {
+    const states = resolveVisibility(elements, {
+      storey: 0,
+      others: "ghost",
+      hiddenCategories: new Set<Category>(["column", "beam"]),
+    });
+    expect([...states]).toEqual([HIDDEN, HIDDEN, GHOST]);
   });
 });
 
@@ -84,8 +101,21 @@ describe("ModelBatches", () => {
   });
 
   it("moves elements between passes", () => {
-    batches.setStates(new Uint8Array([GHOST, HIDDEN]));
+    const highlights = new Float32Array(2);
+    batches.apply({ states: new Uint8Array([GHOST, HIDDEN]), highlights });
     expect(opaque.visible).toBe(false);
     expect(visible(translucent)).toEqual([true, false]);
+    batches.apply({ states: new Uint8Array([SOLID, HIDDEN]), highlights });
+    expect(opaque.visible).toBe(true);
+    expect(translucent.visible).toBe(false);
+  });
+
+  it("tints highlighted elements and restores their colour", () => {
+    const states = new Uint8Array([SOLID, SOLID]);
+    const color = new Color();
+    batches.apply({ states, highlights: new Float32Array([1, 0]) });
+    expect(opaque.getColorAt(0, color).getHex()).toBe(0xf26a21);
+    batches.apply({ states, highlights: new Float32Array(2) });
+    expect(opaque.getColorAt(0, color).getHex()).toBe(0xffffff);
   });
 });

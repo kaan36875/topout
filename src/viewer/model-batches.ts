@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import type { GeometryChunk, InstanceTable, ParsedModel } from "../ifc/types";
-import { GHOST, HIDDEN, SOLID } from "./visibility";
+import { type Frame, GHOST, HIDDEN, SOLID } from "./visibility";
 
 const GHOST_ALPHA = 0.07;
 const OPAQUE_ALPHA = 0.98;
+/** Highlights fade in steps, so settled elements stop causing updates. */
+const HIGHLIGHT_STEPS = 16;
+const HIGHLIGHT_COLOR = new THREE.Color(0xf26a21);
 
 /** Internals of three's BatchedMesh; three is pinned to an exact version. */
 interface BatchInternals {
@@ -16,8 +19,9 @@ interface BatchInternals {
 interface Batch {
   opaque: THREE.BatchedMesh;
   translucent: THREE.BatchedMesh;
-  /** Batch instance id -> row in the model's instance table. */
-  rows: number[];
+  /** Visible instances per pass; empty passes are skipped. */
+  opaqueCount: number;
+  translucentCount: number;
 }
 
 /**
@@ -28,6 +32,16 @@ export class ModelBatches {
   readonly group = new THREE.Group();
   private readonly batches: Batch[];
   private readonly instances: InstanceTable;
+  /** Instance table row -> instance id inside its batch. */
+  private readonly batchIds: Uint32Array;
+  /** Rows grouped by element: element e owns rowOffsets[e]..rowOffsets[e+1]. */
+  private readonly rowsByElement: Uint32Array;
+  private readonly rowOffsets: Uint32Array;
+  /** What is currently drawn, per element. */
+  private readonly states: Uint8Array;
+  private readonly highlights: Uint8Array;
+  private readonly color = new THREE.Color();
+  private readonly rgba = new THREE.Vector4();
   private readonly opaqueMaterial = new THREE.MeshLambertMaterial({
     side: THREE.DoubleSide,
   });
@@ -40,6 +54,14 @@ export class ModelBatches {
   /** Copies the chunks to GPU buffers; the caller may drop them afterwards. */
   constructor(model: ParsedModel) {
     this.instances = model.instances;
+    this.batchIds = new Uint32Array(model.instances.count);
+    const count = model.elements.length;
+    [this.rowsByElement, this.rowOffsets] = groupRows(
+      model.instances.element,
+      count,
+    );
+    this.states = new Uint8Array(count).fill(HIDDEN);
+    this.highlights = new Uint8Array(count);
     const rowsByChunk: number[][] = model.chunks.map(() => []);
     for (let row = 0; row < model.instances.count; row++) {
       rowsByChunk[model.instances.chunk[row]].push(row);
@@ -52,44 +74,68 @@ export class ModelBatches {
     this.batches = model.chunks.map((chunk, i) =>
       this.build(chunk, rowsByChunk[i]),
     );
-    this.setStates(new Uint8Array(model.elements.length).fill(SOLID));
+    this.apply({
+      states: new Uint8Array(count).fill(SOLID),
+      highlights: new Float32Array(count),
+    });
   }
 
-  /** Applies a HIDDEN / GHOST / SOLID state per element. */
-  setStates(states: Uint8Array): void {
-    const { element, colors } = this.instances;
-    const color = new THREE.Color();
-    const rgba = new THREE.Vector4();
-    for (const { opaque, translucent, rows } of this.batches) {
-      let anyOpaque = false;
-      let anyTranslucent = false;
-      rows.forEach((row, id) => {
-        const state = states[element[row]];
-        const alpha = colors[row * 4 + 3];
-        const isOpaque = state === SOLID && alpha >= OPAQUE_ALPHA;
-        const isTranslucent = state !== HIDDEN && !isOpaque;
-        opaque.setVisibleAt(id, isOpaque);
-        translucent.setVisibleAt(id, isTranslucent);
-        anyOpaque ||= isOpaque;
-        anyTranslucent ||= isTranslucent;
-        if (isTranslucent) {
-          color.setRGB(
-            colors[row * 4],
-            colors[row * 4 + 1],
-            colors[row * 4 + 2],
-            THREE.SRGBColorSpace,
-          );
-          rgba.set(
-            color.r,
-            color.g,
-            color.b,
-            state === GHOST ? Math.min(alpha, GHOST_ALPHA) : alpha,
-          );
-          translucent.setColorAt(id, rgba);
-        }
-      });
-      opaque.visible = anyOpaque;
-      translucent.visible = anyTranslucent;
+  /** Draws a frame. Only elements that differ from the last one are touched. */
+  apply({ states, highlights }: Frame): void {
+    for (let element = 0; element < states.length; element++) {
+      const state = states[element];
+      const highlight = Math.round(highlights[element] * HIGHLIGHT_STEPS);
+      if (
+        state === this.states[element] &&
+        highlight === this.highlights[element]
+      ) {
+        continue;
+      }
+      this.states[element] = state;
+      this.highlights[element] = highlight;
+      const end = this.rowOffsets[element + 1];
+      for (let i = this.rowOffsets[element]; i < end; i++) {
+        this.drawRow(this.rowsByElement[i], state, highlight / HIGHLIGHT_STEPS);
+      }
+    }
+    for (const { opaque, translucent, opaqueCount, translucentCount } of this
+      .batches) {
+      opaque.visible = opaqueCount > 0;
+      translucent.visible = translucentCount > 0;
+    }
+  }
+
+  private drawRow(row: number, state: number, highlight: number): void {
+    const { chunk, colors } = this.instances;
+    const batch = this.batches[chunk[row]];
+    const id = this.batchIds[row];
+    const alpha = colors[row * 4 + 3];
+    const isOpaque = state === SOLID && alpha >= OPAQUE_ALPHA;
+    const isTranslucent = state !== HIDDEN && !isOpaque;
+
+    const { opaque, translucent } = batch;
+    batch.opaqueCount += Number(isOpaque) - Number(opaque.getVisibleAt(id));
+    batch.translucentCount +=
+      Number(isTranslucent) - Number(translucent.getVisibleAt(id));
+    opaque.setVisibleAt(id, isOpaque);
+    translucent.setVisibleAt(id, isTranslucent);
+    if (state === HIDDEN) return;
+
+    this.color
+      .setRGB(
+        colors[row * 4],
+        colors[row * 4 + 1],
+        colors[row * 4 + 2],
+        THREE.SRGBColorSpace,
+      )
+      .lerp(HIGHLIGHT_COLOR, highlight);
+    if (isOpaque) {
+      opaque.setColorAt(id, this.color);
+    } else {
+      const { r, g, b } = this.color;
+      const ghostAlpha = Math.min(alpha, GHOST_ALPHA);
+      this.rgba.set(r, g, b, state === GHOST ? ghostAlpha : alpha);
+      translucent.setColorAt(id, this.rgba);
     }
   }
 
@@ -104,7 +150,7 @@ export class ModelBatches {
   }
 
   private build(chunk: GeometryChunk, rows: number[]): Batch {
-    const { geometry, matrices, colors } = this.instances;
+    const { geometry, matrices } = this.instances;
     const opaque = new THREE.BatchedMesh(
       rows.length,
       chunk.positions.length / 3,
@@ -141,27 +187,36 @@ export class ModelBatches {
 
     const translucent = shareGeometry(opaque, this.translucentMaterial);
     const matrix = new THREE.Matrix4();
-    const color = new THREE.Color();
     for (const row of rows) {
       const id = opaque.addInstance(geometry[row]);
       translucent.addInstance(geometry[row]);
       opaque.setMatrixAt(id, matrix.fromArray(matrices, row * 16));
-      opaque.setColorAt(
-        id,
-        color.setRGB(
-          colors[row * 4],
-          colors[row * 4 + 1],
-          colors[row * 4 + 2],
-          THREE.SRGBColorSpace,
-        ),
-      );
+      opaque.setVisibleAt(id, false);
+      translucent.setVisibleAt(id, false);
+      this.batchIds[row] = id;
     }
     opaque.computeBoundingSphere();
     translucent.boundingSphere = opaque.boundingSphere;
     translucent.renderOrder = 1;
     this.group.add(opaque, translucent);
-    return { opaque, translucent, rows };
+    return { opaque, translucent, opaqueCount: 0, translucentCount: 0 };
   }
+}
+
+/** Counting sort of instance rows by element. */
+function groupRows(
+  element: Uint32Array,
+  elementCount: number,
+): [rows: Uint32Array, offsets: Uint32Array] {
+  const offsets = new Uint32Array(elementCount + 1);
+  for (const e of element) offsets[e + 1]++;
+  for (let e = 0; e < elementCount; e++) offsets[e + 1] += offsets[e];
+  const next = offsets.slice();
+  const rows = new Uint32Array(element.length);
+  element.forEach((e, row) => {
+    rows[next[e]++] = row;
+  });
+  return [rows, offsets];
 }
 
 /**

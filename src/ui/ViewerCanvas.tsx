@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
+import type { Schedule } from "../timeline/schedule";
 import { useAppStore } from "../store/app-store";
 import { combinedBounds } from "../viewer/bounds";
 import { Viewer, type ViewPreset } from "../viewer/Viewer";
-import { resolveVisibility } from "../viewer/visibility";
+import { frameAt } from "../viewer/visibility";
 
 const PRESETS: { id: ViewPreset; label: string }[] = [
   { id: "iso", label: "Isometric" },
@@ -13,12 +14,18 @@ const PRESETS: { id: ViewPreset; label: string }[] = [
 const BUTTON =
   "h-9 px-3 text-sm font-medium max-md:px-2 hover:bg-mist disabled:text-steel/50 disabled:hover:bg-transparent";
 
-export function ViewerCanvas() {
+interface Props {
+  /** Element states after the storey and type filters. */
+  filtered: Uint8Array;
+  schedule: Schedule;
+}
+
+export function ViewerCanvas({ filtered, schedule }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer | null>(null);
   const model = useAppStore((s) => s.model);
   const storey = useAppStore((s) => s.storey);
-  const others = useAppStore((s) => s.others);
+  const progress = useAppStore((s) => s.progress);
 
   useEffect(() => {
     const viewer = new Viewer(containerRef.current!);
@@ -38,10 +45,8 @@ export function ViewerCanvas() {
 
   useEffect(() => {
     if (!model) return;
-    viewerRef.current?.setStates(
-      resolveVisibility(model.data.elements, { storey, others }),
-    );
-  }, [model, storey, others]);
+    viewerRef.current?.show(frameAt(filtered, schedule, progress));
+  }, [model, filtered, schedule, progress]);
 
   const frame = (target: number | null, preset?: ViewPreset) => {
     if (!model) return;

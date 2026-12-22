@@ -3,6 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { ParsedModel } from "../ifc/types";
 import type { Bounds } from "./bounds";
 import { ModelBatches } from "./model-batches";
+import type { Frame } from "./visibility";
 
 export type ViewPreset = "iso" | "front" | "top";
 
@@ -77,8 +78,8 @@ export class Viewer {
     this.lookAt(bounds, "iso", false);
   }
 
-  setStates(states: Uint8Array): void {
-    this.batches?.setStates(states);
+  show(frame: Frame): void {
+    this.batches?.apply(frame);
     this.invalidate();
   }
 

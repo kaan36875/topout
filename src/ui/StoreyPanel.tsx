@@ -1,9 +1,13 @@
 import { useMemo } from "react";
 import { type LoadedModel, useAppStore } from "../store/app-store";
 import { formatElevation, formatSize } from "./format";
+import { TypeFilter } from "./TypeFilter";
 
 export function StoreyPanel({ model }: { model: LoadedModel }) {
-  const { storey, others, selectStorey, setOthers } = useAppStore();
+  const storey = useAppStore((s) => s.storey);
+  const others = useAppStore((s) => s.others);
+  const selectStorey = useAppStore((s) => s.selectStorey);
+  const setOthers = useAppStore((s) => s.setOthers);
   const { storeys, elements, schema } = model.data;
 
   const { counts, estimated } = useMemo(() => {
@@ -20,7 +24,7 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
   const rows = storeys.map((s, index) => ({ ...s, index })).reverse();
 
   return (
-    <aside className="flex min-h-0 flex-col border-line bg-white max-md:border-t md:border-r">
+    <aside className="min-h-0 border-line bg-white max-md:overflow-y-auto md:flex md:flex-col max-md:border-t md:border-r">
       <div className="border-b border-line px-4 py-3">
         <h2 className="truncate font-semibold" title={model.fileName}>
           {model.fileName}
@@ -31,7 +35,7 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
         </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto py-2">
+      <div className="py-2 md:min-h-0 md:flex-1 md:overflow-y-auto">
         <button
           type="button"
           aria-pressed={storey === null}
@@ -74,6 +78,8 @@ export function StoreyPanel({ model }: { model: LoadedModel }) {
           ))}
         </ul>
       </div>
+
+      <TypeFilter elements={elements} />
 
       <div className="space-y-2 border-t border-line px-4 py-3 text-sm">
         <label className="flex items-center gap-2">

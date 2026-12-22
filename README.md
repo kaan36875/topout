@@ -4,8 +4,8 @@ Browser-based IFC viewer for construction progress and build animations.
 Files are parsed on your machine in a Web Worker and are never uploaded.
 
 **Status:** early development. Working today: opening IFC files, 3D view,
-storey list with isolation, camera presets. Planned: type filters, build
-animation, video export, progress colouring.
+storey list with isolation, type filters, build animation, camera presets.
+Planned: video export, progress colouring.
 
 ## Development
 
@@ -21,6 +21,7 @@ npm run build
 
 - `src/ifc`: parsing and storey/type grouping. No three.js or DOM dependency
   outside the worker and its client.
+- `src/timeline`: build order and playback, as pure functions.
 - `src/viewer`: three.js rendering. Shared geometry is stored once and drawn
   with `BatchedMesh`. `three` is pinned to an exact version because
   `model-batches.ts` relies on its internals.

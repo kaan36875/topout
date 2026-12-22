@@ -3,8 +3,7 @@ import { APP_NAME } from "./config";
 import { useAppStore } from "./store/app-store";
 import { LoadingOverlay } from "./ui/LoadingOverlay";
 import { OpenScreen } from "./ui/OpenScreen";
-import { StoreyPanel } from "./ui/StoreyPanel";
-import { ViewerCanvas } from "./ui/ViewerCanvas";
+import { Workspace } from "./ui/Workspace";
 
 export function App() {
   const model = useAppStore((s) => s.model);
@@ -65,12 +64,7 @@ export function App() {
               Open another file
             </button>
           </header>
-          <div className="grid min-h-0 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_40%] md:grid-cols-[19rem_minmax(0,1fr)]">
-            <div className="contents max-md:[&>aside]:order-2">
-              <StoreyPanel model={model} />
-            </div>
-            <ViewerCanvas />
-          </div>
+          <Workspace model={model} />
         </div>
       ) : (
         <OpenScreen onBrowse={browse} />
